@@ -4,15 +4,16 @@
 //!
 //! Ce module centralise et formalise l'intégralité des pannes et anomalies
 //! susceptibles de survenir durant le cycle de vie du noyau d'inférence.
-//! Il s'appuie sur la crate `thiserror` pour générer des messages d'erreur clairs et explicites.
+//! Il s'appuie sur la crate `thiserror` pour générer des messages d'erreur clairs,
+//! typés et explicites.
 
 use thiserror::Error;
 
-/// Énumération descriptive des erreurs d'infrastructure du Kernel.
+/// Énumération descriptive des erreurs d'infrastructure du Kernel Corell.
 #[derive(Error, Debug)]
 pub enum KernelError {
     /// Levée lorsque le sous-système de stockage persistant ne peut pas s'initialiser.
-    /// Cela se produit généralement en cas de droits d'accès insuffisants sur le répertoire cible.
+    /// Cela se produit généralement en cas de droits d'accès insuffisants ou de dossier inexistant.
     #[error("Erreur critique d'initialisation du stockage embarqué Sled : {0}")]
     StorageInitError(String),
 
@@ -20,8 +21,8 @@ pub enum KernelError {
     #[error("Erreur d'opération sur le stockage local : {0}")]
     StorageOperationError(String),
 
-    /// Levée lorsque le démon Ollama local est inaccessible, non lancé, ou si le modèle demandé n'a pas été téléchargé au préalable.
-    #[error("Échec de la communication avec le pilote Ollama local : {0}")]
+    /// Levée lors d'une défaillance d'un moteur d'inférence (ex: Ollama inaccessible, fichier GGUF/Safetensors introuvable ou corrompu, échec de génération).
+    #[error("Échec de la communication ou de l'exécution du moteur d'inférence : {0}")]
     InferenceError(String),
 
     /// Erreur générique d'Entrée/Sortie renvoyée par le système d'exploitation hôte.

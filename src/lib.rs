@@ -3,44 +3,41 @@
 //! # Corell Kernel
 //!
 //! `corell` est un noyau d'inférence IA universel, local-first (0 réseau), asynchrone
-//! et agnostique des modèles, conçu spécifiquement en Rust pour garantir une souveraineté numérique absolue.
+//! et agnostique des moteurs, conçu spécifiquement en Rust pour garantir une souveraineté numérique absolue.
 //!
-//! Ce framework abstrait la plomberie liée à la communication avec les LLM locaux (via Ollama)
-//! et sécurise la persistance des données d'état via un moteur Key-Value embarqué (`sled`).
+//! Ce framework abstrait la plomberie liée à la communication avec les LLM (via des daemons comme Ollama
+//! ou des backends embarqués natifs type Candle/GGUF pour Phi ou Mistral) et sécurise la persistance des données
+//! d'état via un moteur Key-Value embarqué (`sled`).
 //!
 //! ## Philosophie et Sécurité
 //! - **Zéro Réseau :** Aucun octet ne quitte la machine hôte. Idéal pour les environnements médicaux ou juridiques.
-//! - **Agnostique :** Basculez d'un modèle à un autre (Llama 3.2, DeepSeek-R1) via une simple configuration logicielle.
+//! - **Agnostique :** Basculez d'un moteur d'inférence ou d'un modèle à un autre via le trait [`InferenceBackend`].
 //! - **GPL-2.0-or-later :** Garanti comme un bien commun immuable pour le logiciel libre.
 
-use std::path::PathBuf;
-use ollama_rs::{
-    generation::completion::request::GenerationRequest, 
-    Ollama
-};
-use tokio_stream::StreamExt;
-
+pub mod backend;
 pub mod errors;
+
+use std::path::PathBuf;
+use backend::{InferenceBackend, TextStream};
 use errors::KernelError;
 
 /// Le noyau d'infrastructure principal de Corell.
 ///
-/// Cette structure encapsule le client d'inférence asynchrone et le gestionnaire
-/// de stockage persistant local. Elle est conçue pour être thread-safe et réutilisable.
+/// Cette structure encapsule un backend d'inférence polymorphe [`InferenceBackend`]
+/// et le gestionnaire de stockage persistant local. Elle est conçue pour être thread-safe (`Send + Sync`).
 pub struct CorellKernel {
-    ollama: Ollama,
-    model: String,
+    backend: Box<dyn InferenceBackend>,
     storage: sled::Db,
 }
 
 impl CorellKernel {
-    /// Initialise une nouvelle instance du Kernel Corell.
+    /// Initialise une nouvelle instance du Kernel Corell avec un backend spécifique.
     ///
-    /// Crée ou ouvre une base de données Key-Value au chemin spécifié et lie
-    /// le Kernel à l'instance Ollama s'exécutant sur l'environnement local.
+    /// Crée ou ouvre une base de données Key-Value au chemin spécifié et injecte
+    /// le moteur d'inférence fourni.
     ///
     /// # Arguments
-    /// * `model` - Une chaîne de caractères représentant le modèle local cible (ex: `"llama3.2"`, `"deepseek-r1:8b"`).
+    /// * `backend` - Une instance implémentant le trait [`InferenceBackend`] (ex: [`OllamaBackend`](backend::OllamaBackend) ou [`EmbeddedBackend`](backend::EmbeddedBackend)).
     /// * `storage_path` - Un `PathBuf` pointant vers le répertoire de stockage des données locales.
     ///
     /// # Errors
@@ -48,22 +45,21 @@ impl CorellKernel {
     ///
     /// # Examples
     /// ```no_run
-    /// use corell::CorellKernel;
+    /// use corell::{CorellKernel, backend::OllamaBackend};
     /// use std::path::PathBuf;
     ///
+    /// let backend = Box::new(OllamaBackend::new("llama3.2"));
     /// let storage = PathBuf::from("./vault");
-    /// let kernel = CorellKernel::new("llama3.2", storage).unwrap();
+    /// let kernel = CorellKernel::new(backend, storage).unwrap();
     /// ```
-    pub fn new(model: &str, storage_path: PathBuf) -> Result<Self, KernelError> {
-        let ollama = Ollama::default();
+    pub fn new(
+        backend: Box<dyn InferenceBackend>,
+        storage_path: PathBuf,
+    ) -> Result<Self, KernelError> {
         let storage = sled::open(storage_path)
             .map_err(|e| KernelError::StorageInitError(e.to_string()))?;
 
-        Ok(Self {
-            ollama,
-            model: model.to_string(),
-            storage,
-        })
+        Ok(Self { backend, storage })
     }
 
     /// Sauvegarde une donnée textuelle de manière persistante dans le stockage local embarqué.
@@ -87,10 +83,11 @@ impl CorellKernel {
     /// # Errors
     /// Renvoie une erreur [`KernelError::StorageOperationError`] si la lecture échoue ou si les octets récupérés ne forment pas une chaîne UTF-8 valide.
     pub fn get_data(&self, key: &str) -> Result<Option<String>, KernelError> {
-        let result = self.storage
+        let result = self
+            .storage
             .get(key)
             .map_err(|e| KernelError::StorageOperationError(e.to_string()))?;
-        
+
         match result {
             Some(ivec) => String::from_utf8(ivec.to_vec())
                 .map(Some)
@@ -101,56 +98,25 @@ impl CorellKernel {
 
     /// Exécute une inférence universelle synchrone et renvoie le bloc de texte complet généré.
     ///
-    /// Le prompt final est automatiquement structuré pour isoler de manière stricte les directives du système
-    /// et les données utilisateurs fournies en entrée.
-    ///
     /// # Arguments
-    /// * `system_prompt` - Les consignes métiers définissant le rôle de l'IA (ex: *"Tu es un médecin légiste..."*).
-    /// * `input_data` - Le contenu textuel brut à traiter ou analyser (ex: l'extraction brute d'un dossier clinique).
+    /// * `system_prompt` - Les consignes métiers définissant le rôle de l'IA.
+    /// * `input_data` - Le contenu textuel brut à traiter ou analyser.
     ///
     /// # Errors
-    /// Renvoie une erreur [`KernelError::InferenceError`] si le démon Ollama ne répond pas ou échoue à traiter la requête.
+    /// Renvoie une erreur [`KernelError::InferenceError`] si le backend d'inférence sous-jacent échoue.
     pub async fn execute(&self, system_prompt: &str, input_data: &str) -> Result<String, KernelError> {
-        let final_prompt = format!("System:\n{}\n\nInput:\n{}", system_prompt, input_data);
-        let request = GenerationRequest::new(self.model.clone(), final_prompt);
-        
-        let response = self.ollama
-            .generate(request)
-            .await
-            .map_err(|e| KernelError::InferenceError(e.to_string()))?;
-            
-        Ok(response.response)
+        self.backend.execute(system_prompt, input_data).await
     }
 
-  /// Exécute une inférence universelle asynchrone en mode **Streaming** (Token-by-Token).
-    ///
-    /// Cette méthode renvoie un flux (`Stream`) asynchrone permettant de consommer les fragments de texte
-    /// en temps réel au fur et à mesure de leur génération par le modèle.
+    /// Exécute une inférence universelle asynchrone en mode **Streaming** (Token-by-Token).
     ///
     /// # Errors
     /// Renvoie une erreur [`KernelError::InferenceError`] dès l'initialisation du flux si la connexion avec le moteur local échoue.
     pub async fn execute_stream(
-        &self, 
-        system_prompt: &str, 
-        input_data: &str
-    ) -> Result<impl tokio_stream::Stream<Item = Result<String, KernelError>>, KernelError> {
-        let final_prompt = format!("System:\n{}\n\nInput:\n{}", system_prompt, input_data);
-        let request = GenerationRequest::new(self.model.clone(), final_prompt);
-        
-        // On repasse sur la méthode officielle reconnue par ton compilateur
-        let stream = self.ollama
-            .generate_stream(request)
-            .await
-            .map_err(|e| KernelError::InferenceError(e.to_string()))?;
-            
-        // On garde la fusion propre du vecteur de morceaux (chunks)
-        Ok(stream.map(|res| {
-            res.map(|chunks| {
-                chunks.iter()
-                    .map(|chunk| chunk.response.clone())
-                    .collect::<String>()
-            })
-            .map_err(|e| KernelError::InferenceError(e.to_string()))
-        }))
+        &self,
+        system_prompt: &str,
+        input_data: &str,
+    ) -> Result<TextStream, KernelError> {
+        self.backend.execute_stream(system_prompt, input_data).await
     }
 }
