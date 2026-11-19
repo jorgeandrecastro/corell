@@ -2,17 +2,17 @@
 // GPL-2.0-or-later
 //! # Corell Kernel
 //!
-//! `corell` est un noyau d'inférence IA universel, local-first (0 réseau), asynchrone
-//! et agnostique des moteurs, conçu spécifiquement en Rust pour garantir une souveraineté numérique absolue.
+//! `corell` is a universal, local-first (network-free), asynchronous AI inference
+//! kernel, backend-agnostic and designed in Rust to guarantee complete digital sovereignty.
 //!
-//! Ce framework abstrait la plomberie liée à la communication avec les LLM (via des daemons comme Ollama
-//! ou des backends embarqués natifs type Candle/GGUF pour Phi ou Mistral) et sécurise la persistance des données
-//! d'état via un moteur Key-Value embarqué (`sled`).
+//! This framework abstracts communication with LLMs (through daemons such as Ollama
+//! or native embedded Candle/GGUF backends for Phi or Mistral) and secures state
+//! persistence through an embedded Key-Value engine (`sled`).
 //!
-//! ## Philosophie et Sécurité
-//! - **Zéro Réseau :** Aucun octet ne quitte la machine hôte. Idéal pour les environnements médicaux ou juridiques.
-//! - **Agnostique :** Basculez d'un moteur d'inférence ou d'un modèle à un autre via le trait [`InferenceBackend`].
-//! - **GPL-2.0-or-later :** Garanti comme un bien commun immuable pour le logiciel libre.
+//! ## Philosophy and Security
+//! - **Zero network:** No byte leaves the host machine. Ideal for medical and legal environments.
+//! - **Backend-agnostic:** Switch between inference engines or models through the [`InferenceBackend`] trait.
+//! - **GPL-2.0-or-later:** Guaranteed as a permanent commons for free software.
 
 pub mod backend;
 pub mod errors;
@@ -21,27 +21,27 @@ use std::path::PathBuf;
 use backend::{InferenceBackend, TextStream};
 use errors::KernelError;
 
-/// Le noyau d'infrastructure principal de Corell.
+/// Corell's main infrastructure kernel.
 ///
-/// Cette structure encapsule un backend d'inférence polymorphe [`InferenceBackend`]
-/// et le gestionnaire de stockage persistant local. Elle est conçue pour être thread-safe (`Send + Sync`).
+/// This structure encapsulates a polymorphic [`InferenceBackend`] and the local
+/// persistent storage manager. It is designed to be thread-safe (`Send + Sync`).
 pub struct CorellKernel {
     backend: Box<dyn InferenceBackend>,
     storage: sled::Db,
 }
 
 impl CorellKernel {
-    /// Initialise une nouvelle instance du Kernel Corell avec un backend spécifique.
+    /// Initializes a new Corell Kernel instance with a specific backend.
     ///
-    /// Crée ou ouvre une base de données Key-Value au chemin spécifié et injecte
-    /// le moteur d'inférence fourni.
+    /// Creates or opens a Key-Value database at the specified path and injects
+    /// the supplied inference engine.
     ///
     /// # Arguments
-    /// * `backend` - Une instance implémentant le trait [`InferenceBackend`] (ex: [`OllamaBackend`](backend::OllamaBackend) ou [`EmbeddedBackend`](backend::EmbeddedBackend)).
-    /// * `storage_path` - Un `PathBuf` pointant vers le répertoire de stockage des données locales.
+    /// * `backend` - An implementation of [`InferenceBackend`] (for example, [`OllamaBackend`](backend::OllamaBackend) or [`EmbeddedBackend`](backend::EmbeddedBackend)).
+    /// * `storage_path` - A `PathBuf` pointing to the local data storage directory.
     ///
     /// # Errors
-    /// Renvoie une erreur [`KernelError::StorageInitError`] si le répertoire de stockage ne peut pas être ouvert ou créé.
+    /// Returns [`KernelError::StorageInitError`] if the storage directory cannot be opened or created.
     ///
     /// # Examples
     /// ```no_run
@@ -62,12 +62,12 @@ impl CorellKernel {
         Ok(Self { backend, storage })
     }
 
-    /// Sauvegarde une donnée textuelle de manière persistante dans le stockage local embarqué.
+    /// Persistently saves text data in the embedded local storage.
     ///
-    /// Les modifications sont immédiatement poussées sur le disque de manière synchrone via une opération `flush`.
+    /// Changes are immediately pushed to disk synchronously through a `flush` operation.
     ///
     /// # Errors
-    /// Renvoie une erreur [`KernelError::StorageOperationError`] en cas de défaillance matérielle ou de corruption de l'index.
+    /// Returns [`KernelError::StorageOperationError`] if a hardware failure or index corruption occurs.
     pub fn save_data(&self, key: &str, value: &str) -> Result<(), KernelError> {
         self.storage
             .insert(key, value)
@@ -78,10 +78,10 @@ impl CorellKernel {
         Ok(())
     }
 
-    /// Récupère une chaîne de caractères stockée localement à partir de sa clé.
+    /// Retrieves a locally stored string by key.
     ///
     /// # Errors
-    /// Renvoie une erreur [`KernelError::StorageOperationError`] si la lecture échoue ou si les octets récupérés ne forment pas une chaîne UTF-8 valide.
+    /// Returns [`KernelError::StorageOperationError`] if the read fails or the retrieved bytes do not form a valid UTF-8 string.
     pub fn get_data(&self, key: &str) -> Result<Option<String>, KernelError> {
         let result = self
             .storage
@@ -96,22 +96,22 @@ impl CorellKernel {
         }
     }
 
-    /// Exécute une inférence universelle synchrone et renvoie le bloc de texte complet généré.
+    /// Runs universal synchronous inference and returns the complete generated text block.
     ///
     /// # Arguments
-    /// * `system_prompt` - Les consignes métiers définissant le rôle de l'IA.
-    /// * `input_data` - Le contenu textuel brut à traiter ou analyser.
+    /// * `system_prompt` - Business instructions that define the AI role.
+    /// * `input_data` - Raw text to process or analyze.
     ///
     /// # Errors
-    /// Renvoie une erreur [`KernelError::InferenceError`] si le backend d'inférence sous-jacent échoue.
+    /// Returns [`KernelError::InferenceError`] if the underlying inference backend fails.
     pub async fn execute(&self, system_prompt: &str, input_data: &str) -> Result<String, KernelError> {
         self.backend.execute(system_prompt, input_data).await
     }
 
-    /// Exécute une inférence universelle asynchrone en mode **Streaming** (Token-by-Token).
+    /// Runs universal asynchronous inference in **streaming** mode (token by token).
     ///
     /// # Errors
-    /// Renvoie une erreur [`KernelError::InferenceError`] dès l'initialisation du flux si la connexion avec le moteur local échoue.
+    /// Returns [`KernelError::InferenceError`] during stream initialization if the connection to the local engine fails.
     pub async fn execute_stream(
         &self,
         system_prompt: &str,

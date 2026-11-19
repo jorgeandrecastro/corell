@@ -1,10 +1,10 @@
 // Copyright (C) 2026 Jorge Andre Castro
 // GPL-2.0-or-later
-//! # Backend Embarqué (Native ML)
+//! # Embedded Backend (Native ML)
 //!
-//! Fournit une implémentation locale du trait [`InferenceBackend`] basée sur la librairie `candle`.
-//! Ce backend supporte dynamiquement tout modèle au format GGUF (Llama, Mistral, Phi, Qwen...)
-//! sans dépendre d'une architecture hardcodée.
+//! Provides a local implementation of the [`InferenceBackend`] trait based on the `candle` library.
+//! This backend dynamically supports every model in GGUF format (Llama, Mistral, Phi, Qwen...)
+//! without depending on a hardcoded architecture.
 
 use async_trait::async_trait;
 use std::fs::File;
@@ -20,14 +20,14 @@ use tokenizers::Tokenizer;
 use crate::backend::{InferenceBackend, TextStream};
 use crate::errors::KernelError;
 
-/// Représentation interne d'un modèle quantifié générique.
+/// Internal representation of a generic quantized model.
 enum GenericModel {
     Llama(LlamaWeights),
     Phi3(Phi3Weights),
 }
 
 impl GenericModel {
-    /// Effectue la passe avant de manière agnostique.
+    /// Performs the forward pass in an architecture-agnostic way.
     fn forward(&mut self, x: &candle_core::Tensor, index_pos: usize) -> candle_core::Result<candle_core::Tensor> {
         match self {
             Self::Llama(m) => m.forward(x, index_pos),
@@ -36,19 +36,19 @@ impl GenericModel {
     }
 }
 
-/// Dynamic Prompt Formatter pour éviter d'imposer le format Phi-3.
+/// Dynamic prompt formatter that avoids imposing the Phi-3 format.
 pub enum PromptStyle {
-    /// Chaîne brute sans formatage particulier
+    /// Raw string without special formatting
     Raw,
-    /// Format ChatML (<|im_start|>system... <|im_start|>user...)
+    /// ChatML format (<|im_start|>system... <|im_start|>user...)
     ChatML,
-    /// Format Phi-3 (<|system|>... <|user|>)
+    /// Phi-3 format (<|system|>... <|user|>)
     Phi3,
-    /// Format Llama 2/3 `([INST] ... [/INST])`
+    /// Llama 2/3 format `([INST] ... [/INST])`
     Llama,
 }
 
-/// Moteur d'inférence autonome agnostique du modèle GGUF utilisé.
+/// Self-contained inference engine independent of the GGUF model family.
 pub struct EmbeddedBackend {
     model_path: PathBuf,
     tokenizer_path: PathBuf,
@@ -56,7 +56,7 @@ pub struct EmbeddedBackend {
 }
 
 impl EmbeddedBackend {
-    /// Crée une nouvelle instance de `EmbeddedBackend`.
+    /// Creates a new `EmbeddedBackend` instance.
     pub fn new(model_path: PathBuf, tokenizer_path: PathBuf) -> Self {
         Self {
             model_path,
@@ -65,13 +65,13 @@ impl EmbeddedBackend {
         }
     }
 
-    /// Configure le style de prompt pour correspondre à la famille du modèle.
+    /// Configures the prompt style to match the model family.
     pub fn with_prompt_style(mut self, style: PromptStyle) -> Self {
         self.prompt_style = style;
         self
     }
 
-    /// Formate la requête selon le style sélectionné.
+    /// Formats the request according to the selected style.
     fn format_prompt(&self, system_prompt: &str, input_data: &str) -> String {
         match self.prompt_style {
             PromptStyle::Raw => {
@@ -102,14 +102,14 @@ impl InferenceBackend for EmbeddedBackend {
     async fn execute(&self, system_prompt: &str, input_data: &str) -> Result<String, KernelError> {
         if !self.model_path.exists() {
             return Err(KernelError::InferenceError(format!(
-                "Fichier modèle introuvable : {:?}",
+                "Model file not found: {:?}",
                 self.model_path
             )));
         }
 
         if !self.tokenizer_path.exists() {
             return Err(KernelError::InferenceError(format!(
-                "Fichier tokenizer introuvable : {:?}",
+                "Tokenizer file not found: {:?}",
                 self.tokenizer_path
             )));
         }
@@ -117,16 +117,16 @@ impl InferenceBackend for EmbeddedBackend {
         let device = Device::Cpu;
 
         let tokenizer = Tokenizer::from_file(&self.tokenizer_path)
-            .map_err(|e| KernelError::InferenceError(format!("Erreur Tokenizer: {}", e)))?;
+            .map_err(|e| KernelError::InferenceError(format!("Tokenizer error: {}", e)))?;
 
-        // 1. Détection automatique de l'architecture depuis le fichier GGUF
+        // 1. Automatically detect the architecture from the GGUF file
         let mut file = File::open(&self.model_path)
-            .map_err(|e| KernelError::InferenceError(format!("Impossible d'ouvrir le modèle: {}", e)))?;
+            .map_err(|e| KernelError::InferenceError(format!("Unable to open model: {}", e)))?;
 
         let content = gguf_file::Content::read(&mut file)
-            .map_err(|e| KernelError::InferenceError(format!("Erreur lecture en-tête GGUF: {}", e)))?;
+            .map_err(|e| KernelError::InferenceError(format!("GGUF header read error: {}", e)))?;
 
-        // Extraction du champ "general.architecture" des métadonnées GGUF
+        // Extract the "general.architecture" field from the GGUF metadata
         let arch = content
             .metadata
             .get("general.architecture")
@@ -134,22 +134,22 @@ impl InferenceBackend for EmbeddedBackend {
 
         let arch_str = arch.map(|s| s.as_str()).unwrap_or("llama");
 
-        // 2. Dispatch dynamique de la création du modèle selon l'architecture
+        // 2. Dynamically dispatch model creation according to the architecture
         let mut model: GenericModel = match arch_str {
             "phi3" => {
                 let m = Phi3Weights::from_gguf(false, content, &mut file, &device)
-                    .map_err(|e| KernelError::InferenceError(format!("Erreur chargement Phi3: {}", e)))?;
+                    .map_err(|e| KernelError::InferenceError(format!("Phi3 loading error: {}", e)))?;
                 GenericModel::Phi3(m)
             }
-            // "llama", "mistral", "qwen2", "gemma" partagent la structure Llama dans candle
+            // "llama", "mistral", "qwen2", and "gemma" share the Llama structure in Candle
             _ => {
                 let m = LlamaWeights::from_gguf(content, &mut file, &device)
-                    .map_err(|e| KernelError::InferenceError(format!("Erreur chargement Llama: {}", e)))?;
+                    .map_err(|e| KernelError::InferenceError(format!("Llama loading error: {}", e)))?;
                 GenericModel::Llama(m)
             }
         };
 
-        // 3. Construction du prompt de façon dynamique
+        // 3. Dynamically build the prompt
         let prompt_str = self.format_prompt(system_prompt, input_data);
 
         let tokens = tokenizer
@@ -163,7 +163,7 @@ impl InferenceBackend for EmbeddedBackend {
         let mut current_tokens = tokens;
         let mut index_pos = 0;
 
-        // Récupération dynamique de l'ensemble des jetons de fin de séquence potentiels
+        // Dynamically collect all potential end-of-sequence tokens
         let mut eos_tokens = Vec::new();
         if let Some(id) = tokenizer.token_to_id("<|endoftext|>") { eos_tokens.push(id); }
         if let Some(id) = tokenizer.token_to_id("<|end|>") { eos_tokens.push(id); }
@@ -175,7 +175,7 @@ impl InferenceBackend for EmbeddedBackend {
             eos_tokens.push(2);
         }
 
-        // 4. Boucle d'inférence générique
+        // 4. Generic inference loop
         for _ in 0..150 {
             let context_tokens = if current_tokens.len() > 1 {
                 &current_tokens[index_pos..]
@@ -203,7 +203,7 @@ impl InferenceBackend for EmbeddedBackend {
             index_pos += context_tokens.len();
             current_tokens = vec![next_token];
 
-            // Arrêt si le token correspond à l'un des jetons EOS connus du modèle
+            // Stop if the token matches one of the model's known EOS tokens
             if eos_tokens.contains(&next_token) {
                 break;
             }
@@ -224,7 +224,7 @@ impl InferenceBackend for EmbeddedBackend {
         _input_data: &str,
     ) -> Result<TextStream, KernelError> {
         Err(KernelError::InferenceError(
-            "Streaming non disponible pour ce backend.".to_string(),
+            "Streaming is unavailable for this backend.".to_string(),
         ))
     }
 }

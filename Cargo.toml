@@ -1,10 +1,10 @@
 [package]
 name          = "corell"
-version       = "0.2.0"
+version       = "0.2.1"
 edition       = "2024"
 authors       = ["Jorge Andre Castro <georgeandrec@gmail.com>"]
 license       = "GPL-2.0-or-later"
-description   = "Un kernel d'inférence IA universel, asynchrone, agnostique et local-first (0 réseau) en Rust."
+description   = "A universal, asynchronous, backend-agnostic, local-first AI inference kernel for Rust, with no network access."
 repository    = "https://github.com/jorgeandrecastro/corell"
 documentation = "https://docs.rs/corell"
 readme        = "README.md"
@@ -12,7 +12,7 @@ keywords      = ["ai", "kernel", "ollama", "local-first", "privacy"]
 categories    = ["asynchronous", "science", "database-implementations"]
 rust-version = "1.85"
 
-# Contrôle total : on ne compile AUTOMATIQUEMENT que la lib
+# Full control: only the library is compiled automatically
 autolib      = true
 autobins     = false
 autoexamples = false

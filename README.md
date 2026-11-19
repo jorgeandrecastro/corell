@@ -1,52 +1,52 @@
 # corell
 
-> Un kernel d'inférence IA universel, asynchrone, agnostique et local-first (0 réseau) en Rust.
+[![Crates.io](https://img.shields.io/crates/v/corell.svg)](https://crates.io/crates/corell)
+[![Documentation](https://docs.rs/corell/badge.svg)](https://docs.rs/corell)
+[![License](https://img.shields.io/crates/l/corell.svg)](https://github.com/jorgeandrecastro/corell/blob/main/LICENSE)
+[![Rust Edition](https://img.shields.io/badge/rust-2024-orange.svg)](https://doc.rust-lang.org/edition-guide/rust-2024/index.html)
 
-https://crates.io/crates/corell
-https://docs.rs/corell
-License: GPL-2.0-or-later
-Rust Edition 2024
-
---------------------------------------------------------------------------------
-
-## Philosophie
-
-corell est conçu pour un seul impératif : aucun octet ne quitte votre machine.
-
-Dans les environnements où la souveraineté des données est non négociable (dossiers médicaux, documents juridiques, propriété intellectuelle industrielle), les solutions cloud ne sont pas une option. corell abstrait la plomberie d'inférence locale via des backends interchangeables (démon Ollama ou exécution embarquée native de modèles GGUF) et sécurise la persistance d'état via un moteur Key-Value embarqué (sled), le tout sans aucune dépendance réseau externe.
-
-Trois garanties fondamentales :
-
-- Zéro réseau : Conçu pour des environnements air-gapped. Aucune télémétrie, aucun appel sortant.
-- Agnosticisme moteur & modèle : Basculez d'un démon local (Ollama avec llama3.2 ou deepseek-r1) à un modèle autonome embarqué (Llama, Mistral, Qwen, Phi-3, Gemma) via le trait unifié InferenceBackend.
-- Bien commun : Licencié GPL-2.0-or-later. Immuablement libre.
+> A universal, asynchronous, backend-agnostic, local-first AI inference kernel for Rust, with no network access.
 
 --------------------------------------------------------------------------------
 
-## Nouveautés de la v0.2.0
+## Philosophy
 
-- Architecture Multi-Backend : Découplage complet du moteur d'inférence via le trait InferenceBackend.
-- Backend Embarqué Universel (EmbeddedBackend) : Inférence locale directe au format GGUF avec détection automatique d'architecture (Llama, Mistral, Phi, Qwen, Gemma...) sans serveur tiers.
-- Gestion Dynamique des Prompts : Ajout de PromptStyle (ChatML, Phi3, Llama, Raw) pour adapter le formatage au modèle chargé.
-- Backend Ollama (OllamaBackend) : Encapsulation propre du pilote Ollama local.
-- Gestion des erreurs enrichie : Clarification de KernelError::InferenceError pour couvrir l'ensemble des moteurs d'inférence.
+Corell is built around one imperative: no byte leaves your machine.
+
+In environments where data sovereignty is non-negotiable (medical records, legal documents, and industrial intellectual property), cloud solutions are not an option. Corell abstracts local inference through interchangeable backends (the Ollama daemon or native embedded GGUF model execution) and secures state persistence through an embedded Key-Value engine (sled), with no external network dependency.
+
+Three core guarantees:
+
+- Zero network: Designed for air-gapped environments. No telemetry and no outgoing calls.
+- Engine and model agnosticism: Switch from a local daemon (Ollama with llama3.2 or deepseek-r1) to a self-contained embedded model (Llama, Mistral, Qwen, Phi-3, Gemma) through the unified InferenceBackend trait.
+- Public commons: Licensed under GPL-2.0-or-later. Permanently free.
 
 --------------------------------------------------------------------------------
 
-## Prérequis
+## What's new in v0.2.0
 
-1. Rust >= 1.85 (édition 2024 requise)
-2. Pour le backend Ollama (optionnel) :
-   - Ollama (https://ollama.com/download) installé et exécuté sur localhost:11434
-   - Modèle cible téléchargé (ollama pull llama3.2 ou ollama pull deepseek-r1:8b)
-3. Pour le backend embarqué (optionnel) :
-   - Fichiers locaux du modèle (ex: qwen2.5-1.5b-instruct.gguf) et de son tokenizer (tokenizer.json)
+- Multi-backend architecture: Complete decoupling of the inference engine through the InferenceBackend trait.
+- Universal Embedded Backend (EmbeddedBackend): Direct local GGUF inference with automatic architecture detection (Llama, Mistral, Phi, Qwen, Gemma...) and no third-party server.
+- Dynamic prompt management: Added PromptStyle (ChatML, Phi3, Llama, Raw) to adapt formatting to the loaded model.
+- Ollama backend (OllamaBackend): Clean wrapper around the local Ollama driver.
+- Enhanced error handling: Expanded KernelError::InferenceError to cover all inference engines.
+
+--------------------------------------------------------------------------------
+
+## Requirements
+
+1. Rust >= 1.85 (2024 edition required)
+2. For the optional Ollama backend:
+   - Ollama (https://ollama.com/download) installed and running on localhost:11434
+   - Target model downloaded (`ollama pull llama3.2` or `ollama pull deepseek-r1:8b`)
+3. For the optional embedded backend:
+   - Local model file (for example, `qwen2.5-1.5b-instruct.gguf`) and tokenizer file (`tokenizer.json`)
 
 --------------------------------------------------------------------------------
 
 ## Installation
 
-Ajoutez corell à votre Cargo.toml :
+Add Corell to your Cargo.toml:
 
 [dependencies]
 corell = "0.2"
@@ -55,9 +55,9 @@ tokio-stream = "0.1"
 
 --------------------------------------------------------------------------------
 
-## Démarrage rapide
+## Quick Start
 
-### 1. Inférence via Ollama (OllamaBackend)
+### 1. Inference through Ollama (OllamaBackend)
 ```rust
 
 use corell::{CorellKernel, backend::OllamaBackend};
@@ -70,8 +70,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let response = kernel
         .execute(
-            "Tu es un expert en résumé juridique. Réponds en français.",
-            "Analyse ce contrat : [...]",
+            "You are an expert in legal summarization.",
+            "Analyze this contract: [...]",
         )
         .await?;
 
@@ -80,9 +80,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### 2. Inférence via Modèle Embarqué / Autonome (EmbeddedBackend)
+### 2. Inference through an embedded/self-contained model (EmbeddedBackend)
 
-Exécution directe de tout modèle GGUF (Llama-3, Mistral, Qwen, Phi-3...) sans serveur local. Le backend détecte automatiquement l'architecture du fichier .gguf.
+Run any GGUF model (Llama-3, Mistral, Qwen, Phi-3...) directly without a local server. The backend automatically detects the `.gguf` file architecture.
 
 ```rust
 use corell::{CorellKernel, backend::{EmbeddedBackend, PromptStyle}};
@@ -102,8 +102,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let response = kernel
         .execute(
-            "Tu es un assistant médical. Ne fournis pas de diagnostic.",
-            "Quels sont les symptômes courants d'une carence en vitamine D ?",
+            "You are a medical assistant. Do not provide a diagnosis.",
+            "What are the common symptoms of vitamin D deficiency?",
         )
         .await?;
 
@@ -112,7 +112,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### 3. Inférence en streaming (Token-by-Token)
+### 3. Streaming inference (token by token)
 ```rust
 
 use corell::{CorellKernel, backend::OllamaBackend};
@@ -126,22 +126,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut stream = kernel
         .execute_stream(
-            "Tu es un expert en Rust.",
-            "Explique la différence entre Rc et Arc.",
+            "You are a Rust expert.",
+            "Explain the difference between Rc and Arc.",
         )
         .await?;
 
     while let Some(chunk) = stream.next().await {
         match chunk {
             Ok(text) => print!("{}", text),
-            Err(e) => eprintln!("Erreur de streaming : {}", e),
+            Err(e) => eprintln!("Streaming error: {}", e),
         }
     }
     Ok(())
 }
 ```
 
-### 4. Persistance locale (Key-Value)
+### 4. Local persistence (Key-Value)
 ```rust
 
 use corell::{CorellKernel, backend::OllamaBackend};
@@ -151,12 +151,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let backend = Box::new(OllamaBackend::new("llama3.2"));
     let kernel = CorellKernel::new(backend, PathBuf::from("./vault"))?;
 
-    // Écriture
-    kernel.save_data("session:001:context", "Résumé de la session précédente...")?;
+    // Write
+    kernel.save_data("session:001:context", "Summary of the previous session...")?;
 
-    // Lecture
+    // Read
     if let Some(value) = kernel.get_data("session:001:context")? {
-        println!("Contexte récupéré : {}", value);
+        println!("Retrieved context: {}", value);
     }
 
     Ok(())
@@ -169,12 +169,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 corell/
 ├── src/
-│   ├── lib.rs          # CorellKernel : point d'entrée public
-│   ├── errors.rs       # KernelError  : énumération d'erreurs typées
-│   └── backend/        # Abstraction et moteurs d'inférence
-│       ├── mod.rs      # Trait InferenceBackend & TextStream
-│       ├── ollama.rs   # Implémentation OllamaBackend
-│       └── embedded.rs # Implémentation EmbeddedBackend (Native ML)
+│   ├── lib.rs          # CorellKernel: public entry point
+│   ├── errors.rs       # KernelError: typed error enumeration
+│   └── backend/        # Abstraction and inference engines
+│       ├── mod.rs      # InferenceBackend trait and TextStream
+│       ├── ollama.rs   # OllamaBackend implementation
+│       └── embedded.rs # EmbeddedBackend implementation (native ML)
 ├── Cargo.toml
 └── README.md
 
@@ -182,76 +182,76 @@ corell/
 
 ## CorellKernel
 
-Méthode                     Description
+Method                      Description
 --------------------------------------------------------------------------------
-new(backend, path)          Initialise le kernel avec un backend d'inférence et ouvre/crée le stockage local
-execute(system, input)      Inférence bloquante via le backend configuré, retourne le texte complet
-execute_stream(system, in)  Inférence en streaming, retourne un TextStream
-save_data(key, value)       Persiste une valeur avec flush synchrone sur disque
-get_data(key)               Récupère une valeur par clé (Option<String>)
+new(backend, path)          Initializes the kernel with an inference backend and opens or creates local storage
+execute(system, input)      Runs blocking inference through the configured backend and returns the complete text
+execute_stream(system, in)  Runs streaming inference and returns a TextStream
+save_data(key, value)       Persists a value with a synchronous disk flush
+get_data(key)               Retrieves a value by key (Option<String>)
 
 --------------------------------------------------------------------------------
 
-## Backends Disponibles
+## Available Backends
 
-Backend           Description                                         Dépendances externes
+Backend           Description                                         External dependencies
 -------------------------------------------------------------------------------------------------------------
-OllamaBackend     Délègue l'inférence à une instance d'Ollama locale  Ollama s'exécutant sur localhost:11434
-EmbeddedBackend   Inférence autonome universelle en mémoire (GGUF)   Fichiers locaux (.gguf + tokenizer.json)
+OllamaBackend     Delegates inference to a local Ollama instance     Ollama running on localhost:11434
+EmbeddedBackend   Universal in-memory self-contained inference (GGUF) Local files (.gguf + tokenizer.json)
 
 --------------------------------------------------------------------------------
 
 ## KernelError
 
-Variante               Cause
+Variant                Cause
 --------------------------------------------------------------------------------
-StorageInitError       Droits insuffisants ou problème d'ouverture du répertoire sled
-StorageOperationError  Échec de lecture/écriture/flush dans sled
-InferenceError         Moteur d'inférence inaccessible, fichier modèle introuvable ou erreur de génération
-IoError                Erreur d'E/S système (via #[from] std::io::Error)
+StorageInitError       Insufficient permissions or failure to open the sled directory
+StorageOperationError  Failed sled read, write, or flush
+InferenceError         Inference engine inaccessible, model file missing, or generation failure
+IoError                System I/O error (through #[from] std::io::Error)
 
 --------------------------------------------------------------------------------
 
-## Modèles supportés
+## Supported Models
 
 ### Via OllamaBackend
 
-Modèle           Commande pull                 Usage recommandé
+Model            Pull command                  Recommended use
 --------------------------------------------------------------------------------
-llama3.2         ollama pull llama3.2          Usage général, contexte long
-deepseek-r1:8b   ollama pull deepseek-r1:8b    Raisonnement, analyse
-mistral          ollama pull mistral           Polyvalent, rapide
-phi4             ollama pull phi4              Ressources limitées
+llama3.2         ollama pull llama3.2          General use, long context
+deepseek-r1:8b   ollama pull deepseek-r1:8b    Reasoning, analysis
+mistral          ollama pull mistral           Versatile, fast
+phi4             ollama pull phi4              Limited resources
 
 ### Via EmbeddedBackend
 
-Détection d'architecture automatique à la lecture du fichier GGUF :
+Automatic architecture detection from the GGUF file:
 
-Modèle                  Format   Style de prompt recommandé   Contextes idéaux
+Model                   Format   Recommended prompt style    Ideal use cases
 -----------------------------------------------------------------------------------------------
-Llama 3 / 3.2           GGUF     PromptStyle::Llama           Polyvalent, raisonnement
-Mistral / Mixtral       GGUF     PromptStyle::Llama ou Raw    Tâches complexes, code
-Qwen 2.5 (0.5B à 7B)    GGUF     PromptStyle::ChatML          Inférence ultra-rapide, multilingue
-Phi-3 / Phi-4           GGUF     PromptStyle::Phi3            Embarqué, faible empreinte RAM
-Gemma                   GGUF     PromptStyle::Raw             Analyse de texte, edge
+Llama 3 / 3.2           GGUF     PromptStyle::Llama          General use, reasoning
+Mistral / Mixtral       GGUF     PromptStyle::Llama or Raw   Complex tasks, code
+Qwen 2.5 (0.5B–7B)      GGUF     PromptStyle::ChatML         Ultra-fast, multilingual inference
+Phi-3 / Phi-4           GGUF     PromptStyle::Phi3           Embedded use, low RAM footprint
+Gemma                   GGUF     PromptStyle::Raw            Text analysis, edge
 
 --------------------------------------------------------------------------------
 
-## Cas d'usage
+## Use Cases
 
-corell est particulièrement adapté pour :
+Corell is particularly well suited for:
 
-- Systèmes de santé : Analyse de dossiers cliniques sans quitter le SI hospitalier.
-- Cabinets juridiques : Résumé et extraction d'informations contractuelles en circuit fermé.
-- Industrie et R&D : Traitement de données sensibles soumises à des accords de confidentialité.
-- Administrations : Respect des réglementations sur la localisation des données (RGPD, HDS).
-- Applications embarquées / Edge : Exécution autonome de petits LLM sans serveur externe.
+- Healthcare systems: Clinical record analysis without leaving the hospital information system.
+- Legal practices: Contract summarization and information extraction within a closed environment.
+- Industry and R&D: Processing sensitive data covered by confidentiality agreements.
+- Public administration: Compliance with data localization regulations (GDPR, HDS).
+- Embedded and edge applications: Autonomous execution of small LLMs without an external server.
 
 --------------------------------------------------------------------------------
 
-## Contribution
+## Contributing
 
-Les contributions sont les bienvenues. Ce projet suit les principes du logiciel libre.
+Contributions are welcome. This project follows free-software principles.
 ```bash
 git clone https://github.com/jorgeandrecastro/corell
 cd corell
@@ -260,14 +260,14 @@ cargo test
 
 ```
 
-Merci d'ouvrir une issue avant toute PR substantielle afin d'en discuter le périmètre.
+Please open an issue before a substantial PR to discuss its scope.
 
 --------------------------------------------------------------------------------
 
-## Licence
+## License
 
-corell est distribué sous licence GPL-2.0-or-later.
+Corell is distributed under the GPL-2.0-or-later license.
 
-Vous êtes libre de l'utiliser, le modifier et le redistribuer, à condition que tout travail dérivé reste sous la même licence. Voir LICENSE pour le texte complet.
+You are free to use, modify, and redistribute it, provided that derivative works remain under the same license. See LICENSE for the full text.
 
-Développé par Jorge Andre Castro.
+Developed by Jorge Andre Castro.

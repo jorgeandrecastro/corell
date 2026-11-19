@@ -2,7 +2,7 @@
 // GPL-2.0-or-later
 //! # Backend Ollama
 //!
-//! Implémentation du trait [`InferenceBackend`] communiquant avec un démon Ollama local.
+//! Implementation of the [`InferenceBackend`] trait communicating with a local Ollama daemon.
 
 use async_trait::async_trait;
 use ollama_rs::{generation::completion::request::GenerationRequest, Ollama};
@@ -11,17 +11,17 @@ use tokio_stream::StreamExt;
 use crate::backend::{InferenceBackend, TextStream};
 use crate::errors::KernelError;
 
-/// Moteur d'inférence basé sur le démon local Ollama (`localhost:11434`).
+/// Inference engine based on the local Ollama daemon (`localhost:11434`).
 pub struct OllamaBackend {
     ollama: Ollama,
     model: String,
 }
 
 impl OllamaBackend {
-    /// Crée un nouveau backend Ollama ciblant un modèle spécifique.
+    /// Creates a new Ollama backend targeting a specific model.
     ///
     /// # Arguments
-    /// * `model` - L'identifiant du modèle (ex: `"llama3.2"`, `"deepseek-r1:8b"`).
+    /// * `model` - The model identifier (for example, `"llama3.2"` or `"deepseek-r1:8b"`).
     pub fn new(model: &str) -> Self {
         Self {
             ollama: Ollama::default(),
