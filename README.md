@@ -2,7 +2,7 @@
 
 [![Crates.io](https://img.shields.io/crates/v/corell.svg)](https://crates.io/crates/corell)
 [![Documentation](https://docs.rs/corell/badge.svg)](https://docs.rs/corell)
-[![License](https://img.shields.io/crates/l/corell.svg)](https://github.com/jorgeandrecastro/corell/blob/main/LICENSE)
+[![License: MIT OR Apache-2.0](https://img.shields.io/badge/License-MIT%20or%20Apache--2.0-blue.svg)](https://opensource.org/licenses/MIT)
 [![Rust Edition](https://img.shields.io/badge/rust-2024-orange.svg)](https://doc.rust-lang.org/edition-guide/rust-2024/index.html)
 
 > A universal, asynchronous, backend-agnostic, local-first AI inference kernel for Rust, with no network access.
@@ -263,11 +263,16 @@ cargo test
 Please open an issue before a substantial PR to discuss its scope.
 
 --------------------------------------------------------------------------------
+## 🛡️ License
 
-## License
+Licensed under either of:
 
-Corell is distributed under the GPL-2.0-or-later license.
+    MIT license (http://opensource.org/licenses/MIT)
 
-You are free to use, modify, and redistribute it, provided that derivative works remain under the same license. See LICENSE for the full text.
+    Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
+
+at your option.
+
+## 🦅 About
 
 Developed by Jorge Andre Castro.
